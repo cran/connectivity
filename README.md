@@ -2,45 +2,66 @@
 
 [![R CMD check](https://github.com/csiro/connectivity/actions/workflows/r-cmd-check.yml/badge.svg?branch=main)](https://github.com/csiro/connectivity/actions/workflows/r-cmd-check.yml)
 [![R versions](https://img.shields.io/badge/R-%E2%89%A54.2-blue)](https://www.r-project.org/)
+[![CRAN version](https://www.r-pkg.org/badges/version/connectivity)](https://CRAN.R-project.org/package=connectivity)
+[![CRAN downloads](https://cranlogs.r-pkg.org/badges/grand-total/connectivity)](https://CRAN.R-project.org/package=connectivity)
 [![DOI](https://img.shields.io/badge/DOI-10.32942%2FX2S68V-blue)](https://doi.org/10.32942/X2S68V)
 
-- [Installation](#installation)
-  - [Install from GitHub](#install-from-github)
-  - [Build a source archive](#build-a-source-archive)
-- [Connectivity analysis](#connectivity-analysis)
-  - [Connected Habitat (connectedness)](#connected-habitat-connectedness)
-    - [Optional resistance surface](#optional-resistance-surface)
-  - [PARC-connectedness](#parc-connectedness)
-  - [Bioclimatic Ecosystem Resilience Index (BERI)](#bioclimatic-ecosystem-resilience-index-beri)
-- [Running analysis with tiles](#running-analysis-with-tiles)
-- [Citation and scientific references](#citation-and-scientific-references)
-- [Acknowledgements and licence](#acknowledgements-and-licence)
+- [connectivity: multi-resolution landscape connectivity in R](#connectivity-multi-resolution-landscape-connectivity-in-r)
+  - [Installation](#installation)
+    - [Install from CRAN](#install-from-cran)
+    - [Install from GitHub](#install-from-github)
+    - [Build a source archive](#build-a-source-archive)
+  - [Connectivity analysis](#connectivity-analysis)
+    - [Connected Habitat (connectedness)](#connected-habitat-connectedness)
+      - [Optional resistance surface](#optional-resistance-surface)
+    - [PARC-connectedness](#parc-connectedness)
+    - [Bioclimatic Ecosystem Resilience Index (BERI)](#bioclimatic-ecosystem-resilience-index-beri)
+  - [Running analysis with tiles](#running-analysis-with-tiles)
+  - [Citation and scientific references](#citation-and-scientific-references)
+  - [Acknowledgements and licence](#acknowledgements-and-licence)
 
-An R package for calculating **Connected Habitat** (a.k.a. connectivity-adjusted
-condition), the **Protected Area Connectedness Index (PARC-connectedness)** and
-the **Bioclimatic Ecosystem Resilience Index (BERI)**. It combines habitat
-condition, least-cost paths and dispersal kernels to estimate how much
-surrounding habitat is accessible across dispersal scales. Fine spatial detail
-is retained near each focal cell, while progressively coarser grids represent
-more distant areas, making large-landscape analyses efficient.
-PARC-connectedness incorporates protected-area coverage; BERI incorporates
-current and future climate-related compositional similarity to assess ecosystem
-resilience under climate change. The package uses `terra` for spatial input and
-output and the [`connectivity-core`](https://docs.rs/connectivity-core) Rust
-engine, which it shares with the Python package
-[`eco-connectivity`](https://pypi.org/project/eco-connectivity/). See
-[Valavi et al. (2026)](https://doi.org/10.32942/X2S68V) for the full method.
+The `connectivity` R package implements an efficient multi-resolution least-cost
+algorithm for calculating connectivity-based biodiversity indicators, including
+**Connected Habitat** (connectivity-adjusted condition), the **Protected Area
+Connectedness Index (PARC-connectedness)**, and the **Bioclimatic Ecosystem
+Resilience Index (BERI)**. It combines habitat condition, least-cost paths and
+dispersal kernels to estimate how much surrounding habitat is accessible across
+dispersal scales. The algorithm retains fine spatial resolution near each focal
+cell and progressively coarsens with distance, enabling analysis of large
+landscapes. PARC-connectedness incorporates protected-area coverage, while BERI
+uses current and future climate-related compositional similarity to assess
+ecosystem resilience under climate change. The package uses `terra` for spatial
+data processing and the [`connectivity-core`](https://docs.rs/connectivity-core)
+Rust engine, shared with the Python package
+[`eco-connectivity`](https://pypi.org/project/eco-connectivity/), for numerical
+computations. See [Valavi et al. (2026)](https://doi.org/10.32942/X2S68V) for
+the full method.
 
 ## Installation
 
-The package is not yet on CRAN. Installing from source needs **R >= 4.2** and
+### Install from CRAN
+
+Install the released version from
+[CRAN](https://CRAN.R-project.org/package=connectivity):
+
+```r
+install.packages("connectivity")
+```
+
+CRAN has version 0.1.0 until 0.2.0 is accepted. This README and the vignette
+describe 0.2.0, which changes the default handling of NoData and requires
+arguments after `condition_file` to be named (see [NEWS](NEWS.md)); install it
+from GitHub to follow them.
+
+CRAN binaries for Windows and macOS need no Rust toolchain. Installing from
+source, including from CRAN on Linux and from GitHub, needs **R >= 4.2** and
 **Rust >= 1.86** with Cargo, for example from [rustup](https://rustup.rs/).
 Windows also needs the Rtools version matching R and the Rust GNU target
 (`rustup target add x86_64-pc-windows-gnu`).
 
 ### Install from GitHub
 
-Install the development version from the
+Install the latest version from the
 [GitHub repository](https://github.com/csiro/connectivity) with `pak`:
 
 ```r
@@ -102,7 +123,10 @@ condition <- rast(condition_file)
 ```
 
 Condition and protected-area proportions must be single-layer rasters with
-values in `[0, 1]`; missing condition cells are excluded. Use `scale = 100` for
+values in `[0, 1]`; missing condition cells are excluded. For a multi-layer
+condition raster, such as a time series with one layer per year, `band`
+selects the layer to use; it applies to the condition raster only, so
+protected-area and resistance rasters must have one layer. Use `scale = 100` for
 condition stored as percentages, or `scale = c(100, 100)` to scale both
 condition and protected fractions in `connectedness()`. Auxiliary rasters must
 share the condition raster's CRS, resolution and pixel grid and cover the
@@ -182,8 +206,9 @@ condition raster. Scores are averaged across the dispersal bandwidths in
 2. `connectedness * condition`
 3. `sqrt(connectedness * condition)`, the geometric mean (default)
 
-The call below spells out the default settings, which the following examples
-also use:
+Every argument after `condition_file` must be named, in `connectedness()` and
+`beri()` alike. The call below spells out the default settings, which the
+following examples also use:
 
 ```r
 habitat <- connectedness(
@@ -193,13 +218,20 @@ habitat <- connectedness(
     window_size = 5,
     outer_window = 9,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     levels = c(2, 4, 8, 16, 32),
     option = 3
 )
-plot(habitat, main = "Connected habitat")
+
+plot(habitat, col = hcl.colors(100, "fall", rev = TRUE))
 ```
 
 ![Habitat condition, connectedness and connected habitat in Tasmania](man/figures/README-connectedness.png)
+
+The maps show the input habitat condition, connectedness (`option = 1`) and
+Connected Habitat (`option = 3`).
 
 Results stay in memory unless you pass `filename`; use `overwrite = TRUE` to
 replace an existing file and `wopt` for `terra::writeRaster()` options. Files
@@ -248,9 +280,13 @@ parc <- connectedness(
     window_size = 5,
     outer_window = 9,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     levels = c(2, 4, 8, 16, 32)
 )
-plot(parc, main = "PARC-connectedness")
+
+plot(parc, main = "PARC-connectedness", col = hcl.colors(100, "viridis"))
 ```
 
 <img src="man/figures/README-parc.png" alt="PARC-connectedness in Tasmania" width="385">
@@ -294,9 +330,13 @@ beri_map <- beri(
     window_size = 5,
     outer_window = 9,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     levels = c(2, 4, 8, 16, 32)
 )
-plot(beri_map, main = "BERI")
+
+plot(beri_map, main = "BERI", col = hcl.colors(100, "RdYlGn"))
 ```
 
 <img src="man/figures/README-beri.png" alt="BERI in Tasmania" width="385">
@@ -308,6 +348,68 @@ character vector of filenames, a list of rasters or filenames, or one
 supplied scenarios; omit `future_files` for a current-climate index. Climate
 bands are not scaled by `scale`, and missing climate bands give a cell
 similarity of zero.
+
+### NoData gaps: rivers, coasts and islands
+
+NoData cells of the condition raster, such as sea, lakes and rivers, never count
+as habitat. The multi-resolution graph aggregates cells into coarser levels, and
+`nodata_crossing` sets whether and where paths may cross NoData:
+
+- `"strict"` (the default; version 0.1.0 used the legacy handling below):
+  NoData gaps at most `crossing_width` kilometres wide (default 1) may be
+  crossed, at `crossing_cost` (default 4), and no wider gap is crossed at any level,
+  including rivers and inlets inside one landmass. Routes around a barrier
+  within the search window are kept.
+- `"landmass"`: separate landmasses are linked only across such gaps; within
+  one landmass coarse levels still link land across wider water.
+- `NULL`: the legacy handling of version 0.1.0. The finest level does not cross
+  NoData, but coarse levels link land on both sides of gaps narrower than about
+  twice their cell size, at no cost, and only from some cells, which can leave
+  steps on islands, coastlines and irregular boundaries.
+
+`crossing_width` is a hard limit: wider gaps are never crossed.
+`crossing_cost` penalises the crossings it permits, as a movement cost per unit
+distance relative to intact land: 1 costs as much as intact land, 4 four times
+as much. It is independent of condition, resistance and `max_cost`, and neither
+setting depends on `lambdas`. Crossed NoData only carries movement: it adds no
+habitat area, protected area or climate. The defaults are pragmatic,
+literature-informed choices, not universally calibrated ecological parameters;
+appropriate values depend on the species, spatial resolution, timescale and
+assessment objectives, including longer-term climate-related assessments such
+as BERI. When NoData marks areas that should not be traversed, set
+`crossing_width = 0`: it crosses no gap but keeps strict routing, which is not
+the same as `nodata_crossing = NULL`.
+
+```r
+# A sensitivity scenario: cross gaps up to 2 km wide at twice the cost of intact land
+habitat_2km <- connectedness(
+    condition_file = condition_file,
+    nodata_crossing = "strict",
+    crossing_width = 2,
+    crossing_cost = 2
+)
+
+# Reproduce results of version 0.1.0
+habitat_legacy <- connectedness(condition_file = condition_file, nodata_crossing = NULL)
+```
+
+The default changes results wherever NoData lies near land, an intentional
+change of method after version 0.1.0. On the bundled Tasmania raster (cells
+about 0.69 x 0.93 km), it changes almost every cell of plain connectedness (by
+0.008 on average, up to 0.71); 17% of cells change by more than 0.01, and 89%
+of those lie within 8 cells of NoData or the raster edge.
+
+### Run logs
+
+When `filename` is given, `connectedness()` and `beri()` also write a run log
+beside the output: `result.tif` gets `result.toml`, a small text file of the
+indicator, settings, input paths and output of the run. The Python package and
+Eco-Connectivity Studio write the same format, and dropping a log on Studio's
+window restores its settings. Pass `save_log = FALSE` to skip the log for one
+call, set `options(connectivity.save_log = FALSE)` for a session, or set the
+environment variable `CONNECTIVITY_SAVE_LOG=0` (or `false`, `no`, `off`) for a
+batch job, which turns off the Python package's logs too. An existing run log
+is replaced, but another file of that name is kept, with a warning.
 
 ## Running analysis with tiles
 
@@ -343,7 +445,8 @@ habitat_tile <- connectedness(
 ```
 
 `make_tiles()` returns every tile. The combined tiles equal a whole-raster
-calculation, and `terra::vrt()` reads the tile files as one virtual raster:
+calculation, and `terra::vrt()` reads the tile files as one virtual raster.
+`save_log = FALSE` leaves out a run log beside each tile:
 
 ```r
 tiles <- make_tiles(condition_file, nrows = 2, ncols = 2, align_to = max(levels))
@@ -354,7 +457,8 @@ for (i in seq_len(nrow(tiles))) {
         polygon_mask = tiles[i],
         levels = levels,
         filename = tile_files[i],
-        overwrite = TRUE
+        overwrite = TRUE,
+        save_log = FALSE
     )
 }
 habitat_tiled <- vrt(tile_files)

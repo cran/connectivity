@@ -25,9 +25,9 @@ dependencies = [
 
 [[package]]
 name = "connectivity-core"
-version = "0.1.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0c16f55502381092531f3445a986d1ec9f659a1c0b32ad4d195def3dc4e5e2c1"
+checksum = "d2635382686c9d86d58ed995da27301048f9d002090e0433d0c3cd3c25b82041"
 dependencies = [
  "anyhow",
  "ndarray",

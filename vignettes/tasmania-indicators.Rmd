@@ -11,14 +11,15 @@ vignette: >
 knitr::opts_chunk$set(fig.width = 7, fig.height = 5, collapse = TRUE, comment = "#>")
 ```
 
-This vignette calculates four connectivity indicators for Tasmania from the
-bundled rasters. The indicators and the multi-resolution method are described
-in [Valavi et al. (2026)](https://doi.org/10.32942/X2S68V).
+This vignette calculates four connectivity-based biodiversity indicators for
+Tasmania from the bundled rasters, using the package's multi-resolution
+least-cost algorithm. The indicators and the method are described in
+[Valavi et al. (2026)](https://doi.org/10.32942/X2S68V).
 
 | Indicator | R call | Interpretation |
 | --- | --- | --- |
 | Connectedness | `connectedness(..., option = 1)` | Connectivity to condition-weighted habitat in the surrounding landscape |
-| Connected habitat (a.k.a. connectivity-adjusted condition) | `connectedness(..., option = 3)` | Square root of connectedness multiplied by local habitat condition |
+| Connected Habitat (connectivity-adjusted condition) | `connectedness(..., option = 3)` | Square root of connectedness multiplied by local habitat condition |
 | Protected Area Connectedness Index (PARC-connectedness) | `connectedness(..., pa_file = ...)` | Connectedness evaluated at protected cells, optionally restricted to protected destinations |
 | Bioclimatic Ecosystem Resilience Index (BERI) | `beri(...)` | Capacity to retain biodiversity under climate change, from connected habitat that stays compositionally similar across climate scenarios |
 
@@ -112,6 +113,9 @@ conns <- connectedness(
     levels = c(2, 4, 8, 16, 32),
     option = 1,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -123,12 +127,23 @@ plot(
 )
 ```
 
+The sea and other NoData cells of the condition raster never count as habitat.
+The calls in this vignette spell out the NoData crossing defaults:
+`nodata_crossing = "strict"` lets paths cross NoData gaps at most
+`crossing_width = 1` km wide, at `crossing_cost = 4` times the cost of intact
+land, and no wider gap at any aggregation level. With cells of about
+0.69 x 0.93 km, only gaps about one cell wide are crossed. These defaults are
+pragmatic choices, not calibrated values: adjust them to the species,
+resolution and purpose of an assessment, set `crossing_width = 0` when NoData
+should never be traversed, or `nodata_crossing = NULL` to reproduce results of
+version 0.1.0.
+
 ## 4. Connected habitat
 
-`option = 3` (the default) calculates Connected Habitat (a.k.a.
-connectivity-adjusted condition), `sqrt(connectedness * condition)`, so local
-habitat condition also affects the score. `option = 2` would return the product
-without the square root.
+The default, `option = 3`, calculates Connected Habitat (connectivity-adjusted
+condition), `sqrt(connectedness * condition)`, so local habitat condition also
+affects the score. `option = 2` would return the product without the square
+root.
 
 ```{r connected-habitat}
 connhabitat <- connectedness(
@@ -140,6 +155,9 @@ connhabitat <- connectedness(
     levels = c(2, 4, 8, 16, 32),
     option = 3,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -173,6 +191,9 @@ parc <- connectedness(
     outer_window = 7,
     levels = c(2, 4, 8, 16, 32),
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -225,6 +246,9 @@ beri_map <- beri(
     outer_window = 7,
     levels = c(2, 4, 8, 16, 32),
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -301,6 +325,9 @@ tile_maps <- lapply(seq_len(nrow(tiles)), function(i) {
         levels = c(2, 4, 8, 16, 32),
         option = 3,
         window_mode = "circular",
+        nodata_crossing = "strict",
+        crossing_width = 1,
+        crossing_cost = 4,
         n_threads = 2
     ))
 })

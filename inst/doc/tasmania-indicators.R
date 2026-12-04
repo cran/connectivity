@@ -42,6 +42,9 @@ conns <- connectedness(
     levels = c(2, 4, 8, 16, 32),
     option = 1,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -62,6 +65,9 @@ connhabitat <- connectedness(
     levels = c(2, 4, 8, 16, 32),
     option = 3,
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -83,6 +89,9 @@ parc <- connectedness(
     outer_window = 7,
     levels = c(2, 4, 8, 16, 32),
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -119,6 +128,9 @@ beri_map <- beri(
     outer_window = 7,
     levels = c(2, 4, 8, 16, 32),
     window_mode = "circular",
+    nodata_crossing = "strict",
+    crossing_width = 1,
+    crossing_cost = 4,
     n_threads = 2
 )
 
@@ -173,6 +185,9 @@ tile_maps <- lapply(seq_len(nrow(tiles)), function(i) {
         levels = c(2, 4, 8, 16, 32),
         option = 3,
         window_mode = "circular",
+        nodata_crossing = "strict",
+        crossing_width = 1,
+        crossing_cost = 4,
         n_threads = 2
     ))
 })
